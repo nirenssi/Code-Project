@@ -4,14 +4,14 @@ void main() {
   runApp(const MyApp());
 }
 
-// Root StatelessWidget
+// Root application
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Niren Gesture App',
+      title: 'Niren Navigation App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         primarySwatch: Colors.blue,
@@ -21,7 +21,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-// First screen
+// SCREEN 1: Home Screen
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -69,10 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'Tap the message above',
-              style: TextStyle(fontSize: 14),
-            ),
+            const Text('Tap the message above'),
             const SizedBox(height: 30),
             ElevatedButton(
               onPressed: () {
@@ -92,7 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// Second screen
+// SCREEN 2: Message Screen
 class MessageScreen extends StatefulWidget {
   const MessageScreen({super.key});
 
@@ -106,32 +103,46 @@ class _MessageScreenState extends State<MessageScreen> {
   String message = '';
   Color messageAreaColor = Colors.white;
 
-  // Send message
-  void sendMessage() {
-    if (controller.text.trim().isEmpty) {
+  // Validate input and pass the message to Screen 3
+  Future<void> openPreview() async {
+    final enteredMessage = controller.text.trim();
+
+    if (enteredMessage.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a message before sending.'),
+          content: Text('Please enter a message before continuing.'),
         ),
       );
       return;
     }
 
-    setState(() {
-      message = controller.text.trim();
-    });
+    final returnedMessage = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PreviewScreen(
+          initialMessage: enteredMessage,
+        ),
+      ),
+    );
 
-    controller.clear();
+    // Receive the updated message from Screen 3
+    if (!mounted) return;
+
+    if (returnedMessage != null) {
+      setState(() {
+        message = returnedMessage;
+      });
+
+      controller.text = returnedMessage;
+    }
   }
 
-  // Long press gesture
+  // Long-press gesture
   void handleLongPress() {
     setState(() {
-      if (messageAreaColor == Colors.white) {
-        messageAreaColor = Colors.lightBlue.shade50;
-      } else {
-        messageAreaColor = Colors.white;
-      }
+      messageAreaColor = messageAreaColor == Colors.white
+          ? Colors.lightBlue.shade50
+          : Colors.white;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -142,7 +153,7 @@ class _MessageScreenState extends State<MessageScreen> {
     );
   }
 
-  // Swipe left gesture
+  // Swipe left to return to Home Screen
   void handleSwipeLeft() {
     Navigator.pop(context);
   }
@@ -155,22 +166,23 @@ class _MessageScreenState extends State<MessageScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onHorizontalDragEnd: (details) {
-        if (details.primaryVelocity != null && details.primaryVelocity! < 0) {
-          handleSwipeLeft();
-        }
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Message Screen'),
-        ),
-        body: Padding(
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Message Screen'),
+      ),
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (details) {
+          if (details.primaryVelocity != null &&
+              details.primaryVelocity! < -300) {
+            handleSwipeLeft();
+          }
+        },
+        child: Padding(
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: TextField(
@@ -182,15 +194,20 @@ class _MessageScreenState extends State<MessageScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  IconButton(
-                    icon: const Icon(Icons.send),
-                    tooltip: 'Send message',
-                    onPressed: sendMessage,
-                  ),
                 ],
               ),
+              const SizedBox(height: 15),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: openPreview,
+                  icon: const Icon(Icons.preview),
+                  label: const Text('Preview Message'),
+                ),
+              ),
               const SizedBox(height: 25),
+
+              // Long-press interaction area
               GestureDetector(
                 onLongPress: handleLongPress,
                 child: Container(
@@ -214,13 +231,12 @@ class _MessageScreenState extends State<MessageScreen> {
                       Text(
                         message.isEmpty ? 'No message yet' : message,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 18,
-                        ),
+                        style: const TextStyle(fontSize: 18),
                       ),
                       const SizedBox(height: 15),
                       const Text(
-                        'Long press this area',
+                        'Long press this area to change its color',
+                        textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 13),
                       ),
                     ],
@@ -229,9 +245,112 @@ class _MessageScreenState extends State<MessageScreen> {
               ),
               const SizedBox(height: 25),
               const Text(
-                'Swipe left to return to the Home Screen',
+                'Swipe left to return to the Home Screen.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// SCREEN 3: Preview Screen
+class PreviewScreen extends StatefulWidget {
+  final String initialMessage;
+
+  const PreviewScreen({
+    super.key,
+    required this.initialMessage,
+  });
+
+  @override
+  State<PreviewScreen> createState() => _PreviewScreenState();
+}
+
+class _PreviewScreenState extends State<PreviewScreen> {
+  late TextEditingController previewController;
+
+  @override
+  void initState() {
+    super.initState();
+    previewController = TextEditingController(
+      text: widget.initialMessage,
+    );
+  }
+
+  // Return the edited message to Screen 2
+  void saveAndReturn() {
+    final updatedMessage = previewController.text.trim();
+
+    if (updatedMessage.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Message cannot be empty.'),
+        ),
+      );
+      return;
+    }
+
+    Navigator.pop(context, updatedMessage);
+  }
+
+  @override
+  void dispose() {
+    previewController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Preview Screen'),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.message,
+                size: 50,
+                color: Colors.blue,
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Review Your Message',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: previewController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Edit your message',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 25),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: saveAndReturn,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Save & Return'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+                child: const Text('Go Back Without Saving'),
               ),
             ],
           ),
