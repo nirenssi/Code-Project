@@ -9,7 +9,9 @@ class OpenAIService {
     required List<Assignment> assignments,
     required double dailyHours,
   }) async {
-    const apiKey = String.fromEnvironment('OPENAI_API_KEY');
+    const apiKey = String.fromEnvironment('OPENAI_API_KEY',
+        defaultValue:
+            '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');
     const model = String.fromEnvironment(
       'OPENAI_MODEL',
       defaultValue: 'gpt-4.1-mini',
